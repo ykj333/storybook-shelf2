@@ -1,0 +1,99 @@
+@import "tailwindcss";
+
+:root {
+  --background: #FDFBF7;
+  --foreground: #2D3748;
+  
+  --brand-cream: #FDFBF7;
+  --brand-peach: #FF7B7B;
+  --brand-peach-light: #FFF0F0;
+  --brand-yellow: #FFD25A;
+  --brand-yellow-light: #FFF9E6;
+  --brand-green: #74D4B3;
+  --brand-green-light: #EDFDF6;
+  --brand-blue: #7ECAE3;
+  --brand-blue-light: #F0F8FA;
+  --brand-purple: #B693E3;
+  --brand-purple-light: #F6F2FC;
+  --brand-text: #333F55;
+  --brand-muted: #7E8B9B;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-jua: var(--font-jua);
+  --font-noto: var(--font-noto-sans-kr);
+  
+  --color-brand-cream: var(--brand-cream);
+  --color-brand-peach: var(--brand-peach);
+  --color-brand-peach-light: var(--brand-peach-light);
+  --color-brand-yellow: var(--brand-yellow);
+  --color-brand-yellow-light: var(--brand-yellow-light);
+  --color-brand-green: var(--brand-green);
+  --color-brand-green-light: var(--brand-green-light);
+  --color-brand-blue: var(--brand-blue);
+  --color-brand-blue-light: var(--brand-blue-light);
+  --color-brand-purple: var(--brand-purple);
+  --color-brand-purple-light: var(--brand-purple-light);
+  --color-brand-text: var(--brand-text);
+  --color-brand-muted: var(--brand-muted);
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-noto-sans-kr), sans-serif;
+  overflow-x: hidden;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-jua), sans-serif;
+}
+
+/* 감성적인 아기자기 둥근 모서리 등 커스텀 유틸리티 */
+.clay-card {
+  background: white;
+  border: 3px solid #333F55;
+  border-radius: 24px;
+  box-shadow: 5px 5px 0px #333F55;
+  transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.clay-card:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 7px 7px 0px #333F55;
+}
+
+.clay-button {
+  background: white;
+  border: 3px solid #333F55;
+  border-radius: 16px;
+  box-shadow: 3px 3px 0px #333F55;
+  transition: all 0.1s ease-in-out;
+}
+
+.clay-button:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0px #333F55;
+}
+
+.clay-button:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0px #333F55;
+}
+
+/* 커스텀 스크롤바 */
+::-webkit-scrollbar {
+  width: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #FFF9E6;
+  border-radius: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: #FFD25A;
+  border: 2px solid #FFF9E6;
+  border-radius: 8px;
+}
+
