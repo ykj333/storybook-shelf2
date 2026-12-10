@@ -1,224 +1,455 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import type { Book, ChildProfile, QuotaStatus } from '@/types/storybook';
 
-export interface ChildProfile {
-  id: string;
+const CURRENT_PROFILE_STORAGE_KEY = 'storybook_shelf2_current_profile';
+const emptySubscribe = () => () => {};
+const getClientMounted = () => true;
+const getServerMounted = () => false;
+
+export interface CreateProfileInput {
   name: string;
-  avatar: string; // 🦁, 🐰, 🐼, 🦊, 🐱 등 귀여운 이모지
-  color: string;  // brand-peach, brand-blue, brand-green 등 테마 색상 이름
+  avatar: string;
+  color: string;
+  ageGroup?: string;
+  className?: string;
 }
 
-export interface Book {
-  id: string;
-  profileId: string; // 연결된 자녀 프로필 ID
-  title: string;
-  author: string;
-  coverUrl: string;
-  status: 'wish' | 'reading' | 'completed';
-  rating: number; // 1~5점
-  review: string; // 부모님의 관점 기록
-  childReview: string; // "우리 아이 말 한마디"
-  startDate: string; // YYYY-MM-DD
-  completedDate: string; // YYYY-MM-DD
-}
+export type CreateBookInput = Omit<
+  Book,
+  'id' | 'createdAt' | 'updatedAt' | 'aiQuestions' | 'ttsVoice' | 'startDate' | 'completedDate'
+> & {
+  aiQuestions?: Book['aiQuestions'];
+  ttsVoice?: Book['ttsVoice'];
+  startDate?: string;
+  completedDate?: string;
+};
 
-interface BookContextType {
+export interface BookContextType {
   profiles: ChildProfile[];
-  currentProfileId: string;
   books: Book[];
+  currentProfileId: string;
   currentProfile: ChildProfile | undefined;
-  addProfile: (name: string, avatar: string, color: string) => void;
-  deleteProfile: (id: string) => void;
-  selectProfile: (id: string) => void;
-  addBook: (book: Omit<Book, 'id'>) => void;
-  updateBook: (book: Book) => void;
-  deleteBook: (id: string) => void;
   mounted: boolean;
+  loading: boolean;
+  syncError: string | null;
+  quotaStatus: QuotaStatus | null;
+  refreshQuota: () => Promise<QuotaStatus | null>;
+  refreshData: () => Promise<void>;
+  selectProfile: (id: string) => void;
+  addProfile: (
+    input: CreateProfileInput | string,
+    avatar?: string,
+    color?: string,
+    ageGroup?: string,
+    className?: string
+  ) => Promise<ChildProfile | null>;
+  deleteProfile: (id: string) => Promise<boolean>;
+  addBook: (bookData: CreateBookInput) => Promise<Book | null>;
+  updateBook: (updatedBook: Book) => Promise<Book | null>;
+  deleteBook: (id: string) => Promise<boolean>;
 }
 
 const BookContext = createContext<BookContextType | undefined>(undefined);
 
-const INITIAL_PROFILES: ChildProfile[] = [
-  { id: '1', name: '민우', avatar: '🦁', color: 'brand-peach' },
-  { id: '2', name: '서아', avatar: '🐰', color: 'brand-blue' },
-];
-
-const INITIAL_BOOKS: Book[] = [
-  {
-    id: 'b1',
-    profileId: '1',
-    title: '구름빵',
-    author: '백희나',
-    coverUrl: '/covers/cloud_bread.png',
-    status: 'completed',
-    rating: 5,
-    review: '비 오는 날 아침, 나뭇가지에 걸린 구름으로 빵을 만들어 먹고 하늘을 둥둥 나는 기발한 상상력을 보여주는 그림책입니다.',
-    childReview: '엄마 나도 구름빵 먹고 하늘 날아보고 싶어! 너무 신기해!',
-    startDate: '2026-05-01',
-    completedDate: '2026-05-03',
-  },
-  {
-    id: 'b2',
-    profileId: '1',
-    title: '강아지 똥',
-    author: '권정생',
-    coverUrl: '/covers/puppy_dung.png',
-    status: 'reading',
-    rating: 0,
-    review: '세상의 가장 보잘것없는 것 조차도 소중하고 고귀한 쓰임새가 있음을 알려주는 감동적인 한국 명작 동화입니다. 아이에게 자존감을 높여주기 좋아요.',
-    childReview: '민들레 꽃을 위해 강아지똥이 안아주는 장면에서 슬프고도 기뻤어요.',
-    startDate: '2026-05-18',
-    completedDate: '',
-  },
-  {
-    id: 'b3',
-    profileId: '1',
-    title: '무지개 물고기',
-    author: '마르쿠스 피스터',
-    coverUrl: '/covers/rainbow_fish.png',
-    status: 'wish',
-    rating: 0,
-    review: '친구들과 진정한 우정을 나누고 나눔의 가치를 알아가는 깊은 울림의 동화책입니다.',
-    childReview: '반짝반짝 비늘이 너무 예뻐서 꼭 한번 읽어보고 싶어요!',
-    startDate: '',
-    completedDate: '',
-  },
-  {
-    id: 'b4',
-    profileId: '2',
-    title: '무지개 물고기',
-    author: '마르쿠스 피스터',
-    coverUrl: '/covers/rainbow_fish.png',
-    status: 'completed',
-    rating: 4,
-    review: '나누었을 때 더 행복해지는 기쁨에 대해 서아와 함께 이야기를 나눴습니다.',
-    childReview: '물고기가 반짝이 비늘을 친구들한테 나누어 주니까 다 같이 반짝여서 행복해 보여요!',
-    startDate: '2026-05-10',
-    completedDate: '2026-05-12',
-  },
-  {
-    id: 'b5',
-    profileId: '2',
-    title: '구름빵',
-    author: '백희나',
-    coverUrl: '/covers/cloud_bread.png',
-    status: 'reading',
-    rating: 0,
-    review: '고양이 가족들의 비 오는 날 따뜻한 아침 식사를 보며 가족의 정에 대해 이야기를 나눴습니다.',
-    childReview: '하늘을 날아서 아빠한테 빵을 주는 고양이가 정말 착해요.',
-    startDate: '2026-05-15',
-    completedDate: '',
-  },
-];
+async function parseErrorMessage(response: Response, fallback: string): Promise<string> {
+  try {
+    const data = (await response.json()) as { error?: string; message?: string };
+    return data.error || data.message || fallback;
+  } catch {
+    return fallback;
+  }
+}
 
 export const BookProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [profiles, setProfiles] = useState<ChildProfile[]>(INITIAL_PROFILES);
-  const [currentProfileId, setCurrentProfileId] = useState<string>('1');
-  const [books, setBooks] = useState<Book[]>(INITIAL_BOOKS);
-  const [mounted, setMounted] = useState(false);
+  const [profiles, setProfiles] = useState<ChildProfile[]>([]);
+  const [books, setBooks] = useState<Book[]>([]);
+  const [currentProfileId, setCurrentProfileId] = useState<string>('');
+  const mounted = useSyncExternalStore(emptySubscribe, getClientMounted, getServerMounted);
+  const [loading, setLoading] = useState(true);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [quotaStatus, setQuotaStatus] = useState<QuotaStatus | null>(null);
 
-  // LocalStorage 로드
-  useEffect(() => {
-    const savedProfiles = localStorage.getItem('dreambook_profiles');
-    const savedBooks = localStorage.getItem('dreambook_books');
-    const savedCurrentProfile = localStorage.getItem('dreambook_current_profile');
-
-    if (savedProfiles) {
-      try {
-        setProfiles(JSON.parse(savedProfiles));
-      } catch (e) {
-        console.error(e);
-      }
+  const refreshQuota = useCallback(async (): Promise<QuotaStatus | null> => {
+    try {
+      const response = await fetch('/api/quota-status', { cache: 'no-store' });
+      if (!response.ok) return null;
+      const data = (await response.json()) as QuotaStatus;
+      setQuotaStatus(data);
+      return data;
+    } catch {
+      return null;
     }
-    if (savedBooks) {
-      try {
-        setBooks(JSON.parse(savedBooks));
-      } catch (e) {
-        console.error(e);
-      }
-    }
-    if (savedCurrentProfile) {
-      setCurrentProfileId(savedCurrentProfile);
-    }
-    setMounted(true);
   }, []);
 
-  // LocalStorage 저장
-  const saveToStorage = (newProfiles: ChildProfile[], newBooks: Book[], newProfileId: string) => {
-    localStorage.setItem('dreambook_profiles', JSON.stringify(newProfiles));
-    localStorage.setItem('dreambook_books', JSON.stringify(newBooks));
-    localStorage.setItem('dreambook_current_profile', newProfileId);
-  };
+  const loadFromCloud = useCallback(async (isCancelled?: () => boolean): Promise<void> => {
+    try {
+      const [profilesRes, booksRes, quotaRes] = await Promise.all([
+        fetch('/api/profiles', { cache: 'no-store' }),
+        fetch('/api/books', { cache: 'no-store' }),
+        fetch('/api/quota-status', { cache: 'no-store' }).catch(() => null),
+      ]);
 
-  const addProfile = (name: string, avatar: string, color: string) => {
-    const newProfile: ChildProfile = {
-      id: Date.now().toString(),
-      name,
-      avatar,
-      color,
-    };
-    const updatedProfiles = [...profiles, newProfile];
-    setProfiles(updatedProfiles);
-    saveToStorage(updatedProfiles, books, currentProfileId);
-  };
+      if (isCancelled?.()) return;
 
-  const deleteProfile = (id: string) => {
-    const updatedProfiles = profiles.filter((p) => p.id !== id);
-    setProfiles(updatedProfiles);
-    
-    let nextProfileId = currentProfileId;
-    if (currentProfileId === id && updatedProfiles.length > 0) {
-      nextProfileId = updatedProfiles[0].id;
-      setCurrentProfileId(nextProfileId);
+      if (!profilesRes.ok) {
+        throw new Error(
+          await parseErrorMessage(profilesRes, '아이 프로필 목록을 불러오지 못했습니다.')
+        );
+      }
+      if (!booksRes.ok) {
+        throw new Error(
+          await parseErrorMessage(booksRes, '그림책 목록을 불러오지 못했습니다.')
+        );
+      }
+
+      const [nextProfiles, nextBooks] = (await Promise.all([
+        profilesRes.json(),
+        booksRes.json(),
+      ])) as [ChildProfile[], Book[]];
+
+      if (isCancelled?.()) return;
+
+      const safeProfiles = Array.isArray(nextProfiles) ? nextProfiles : [];
+      const safeBooks = Array.isArray(nextBooks) ? nextBooks : [];
+
+      setProfiles(safeProfiles);
+      setBooks(safeBooks);
+      setSyncError(null);
+
+      const savedProfileId =
+        typeof window !== 'undefined'
+          ? window.localStorage.getItem(CURRENT_PROFILE_STORAGE_KEY)
+          : null;
+
+      setCurrentProfileId((prevId) => {
+        const candidateId = prevId || savedProfileId || '';
+        const hasCandidate = safeProfiles.some((p) => p.id === candidateId);
+        const resolvedId = hasCandidate ? candidateId : (safeProfiles[0]?.id ?? '');
+        if (typeof window !== 'undefined' && resolvedId) {
+          window.localStorage.setItem(CURRENT_PROFILE_STORAGE_KEY, resolvedId);
+        }
+        return resolvedId;
+      });
+
+      if (quotaRes && quotaRes.ok) {
+        const quotaData = (await quotaRes.json()) as QuotaStatus;
+        if (!isCancelled?.()) {
+          setQuotaStatus(quotaData);
+        }
+      }
+    } catch (error) {
+      if (!isCancelled?.()) {
+        const message =
+          error instanceof Error ? error.message : '클라우드 데이터 동기화에 실패했습니다.';
+        setSyncError(message);
+      }
+    } finally {
+      if (!isCancelled?.()) {
+        setLoading(false);
+      }
     }
-    
-    saveToStorage(updatedProfiles, books, nextProfileId);
-  };
+  }, []);
 
-  const selectProfile = (id: string) => {
-    setCurrentProfileId(id);
-    localStorage.setItem('dreambook_current_profile', id);
-  };
+  const refreshData = useCallback(async (): Promise<void> => {
+    setLoading(true);
+    setSyncError(null);
+    await loadFromCloud();
+  }, [loadFromCloud]);
 
-  const addBook = (bookData: Omit<Book, 'id'>) => {
-    const newBook: Book = {
-      ...bookData,
-      id: 'book_' + Date.now().toString(),
+  useEffect(() => {
+    let cancelled = false;
+    void Promise.resolve().then(() => loadFromCloud(() => cancelled));
+    return () => {
+      cancelled = true;
     };
-    const updatedBooks = [newBook, ...books];
-    setBooks(updatedBooks);
-    saveToStorage(profiles, updatedBooks, currentProfileId);
-  };
+  }, [loadFromCloud]);
 
-  const updateBook = (updatedBook: Book) => {
-    const updatedBooks = books.map((b) => (b.id === updatedBook.id ? updatedBook : b));
-    setBooks(updatedBooks);
-    saveToStorage(profiles, updatedBooks, currentProfileId);
-  };
+  const selectProfile = useCallback((id: string) => {
+    setCurrentProfileId(id);
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(CURRENT_PROFILE_STORAGE_KEY, id);
+    }
+  }, []);
 
-  const deleteBook = (id: string) => {
-    const updatedBooks = books.filter((b) => b.id !== id);
-    setBooks(updatedBooks);
-    saveToStorage(profiles, updatedBooks, currentProfileId);
-  };
+  const addProfile = useCallback(
+    async (
+      input: CreateProfileInput | string,
+      avatar?: string,
+      color?: string,
+      ageGroup?: string,
+      className?: string
+    ): Promise<ChildProfile | null> => {
+      const payload: CreateProfileInput =
+        typeof input === 'string'
+          ? {
+              name: input,
+              avatar: avatar ?? '🦁',
+              color: color ?? 'brand-peach',
+              ageGroup: ageGroup ?? '만 4세',
+              className: className ?? '꽃잎반',
+            }
+          : {
+              name: input.name,
+              avatar: input.avatar,
+              color: input.color,
+              ageGroup: input.ageGroup ?? '만 4세',
+              className: input.className ?? '꽃잎반',
+            };
 
-  const currentProfile = profiles.find((p) => p.id === currentProfileId);
+      const tempId = `temp_profile_${Date.now()}`;
+      const optimisticProfile: ChildProfile = {
+        id: tempId,
+        name: payload.name,
+        avatar: payload.avatar,
+        color: payload.color,
+        ageGroup: payload.ageGroup ?? '만 4세',
+        className: payload.className ?? '꽃잎반',
+      };
+
+      setSyncError(null);
+      setProfiles((prev) => [...prev, optimisticProfile]);
+
+      try {
+        const response = await fetch('/api/profiles', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+
+        if (!response.ok) {
+          throw new Error(
+            await parseErrorMessage(response, '새 아이 프로필을 저장하지 못했습니다.')
+          );
+        }
+
+        const created = (await response.json()) as ChildProfile;
+        setProfiles((prev) => prev.map((p) => (p.id === tempId ? created : p)));
+        setCurrentProfileId((prevId) => {
+          if (!prevId) {
+            if (typeof window !== 'undefined') {
+              window.localStorage.setItem(CURRENT_PROFILE_STORAGE_KEY, created.id);
+            }
+            return created.id;
+          }
+          return prevId;
+        });
+
+        return created;
+      } catch (error) {
+        setProfiles((prev) => prev.filter((p) => p.id !== tempId));
+        setSyncError(
+          error instanceof Error ? error.message : '새 아이 프로필 저장에 실패했습니다.'
+        );
+        return null;
+      }
+    },
+    []
+  );
+
+  const deleteProfile = useCallback(
+    async (id: string): Promise<boolean> => {
+      if (profiles.length <= 1) {
+        setSyncError('최소 1명의 아이 프로필이 남아 있어야 합니다.');
+        return false;
+      }
+
+      const deletedProfile = profiles.find((p) => p.id === id);
+      if (!deletedProfile) return false;
+
+      const deletedBooks = books.filter((b) => b.profileId === id);
+      const prevCurrentId = currentProfileId;
+      const nextRemaining = profiles.filter((p) => p.id !== id);
+      const nextCurrentId =
+        currentProfileId === id ? (nextRemaining[0]?.id ?? '') : currentProfileId;
+
+      setSyncError(null);
+      setProfiles(nextRemaining);
+      setBooks((prev) => prev.filter((b) => b.profileId !== id));
+      if (nextCurrentId !== currentProfileId) {
+        setCurrentProfileId(nextCurrentId);
+        if (typeof window !== 'undefined' && nextCurrentId) {
+          window.localStorage.setItem(CURRENT_PROFILE_STORAGE_KEY, nextCurrentId);
+        }
+      }
+
+      try {
+        const response = await fetch(`/api/profiles?id=${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+        });
+
+        if (!response.ok) {
+          throw new Error(
+            await parseErrorMessage(response, '아이 프로필을 삭제하지 못했습니다.')
+          );
+        }
+
+        return true;
+      } catch (error) {
+        setProfiles((prev) =>
+          prev.some((p) => p.id === id) ? prev : [...prev, deletedProfile]
+        );
+        setBooks((prev) => [...prev, ...deletedBooks]);
+        setCurrentProfileId(prevCurrentId);
+        if (typeof window !== 'undefined' && prevCurrentId) {
+          window.localStorage.setItem(CURRENT_PROFILE_STORAGE_KEY, prevCurrentId);
+        }
+        setSyncError(
+          error instanceof Error ? error.message : '아이 프로필 삭제에 실패했습니다.'
+        );
+        return false;
+      }
+    },
+    [books, currentProfileId, profiles]
+  );
+
+  const addBook = useCallback(async (bookData: CreateBookInput): Promise<Book | null> => {
+    const tempId = `temp_book_${Date.now()}`;
+    const normalizedPayload: Omit<Book, 'id' | 'createdAt' | 'updatedAt'> = {
+      profileId: bookData.profileId,
+      title: bookData.title,
+      author: bookData.author || '작가 미상',
+      coverUrl: bookData.coverUrl || '',
+      status: bookData.status || 'wish',
+      rating: bookData.rating ?? 0,
+      review: bookData.review || '',
+      childReview: bookData.childReview || '',
+      aiQuestions: bookData.aiQuestions ?? [],
+      ttsVoice: bookData.ttsVoice || 'Kore',
+      startDate: bookData.startDate || '',
+      completedDate: bookData.completedDate || '',
+    };
+
+    const optimisticBook: Book = {
+      ...normalizedPayload,
+      id: tempId,
+    };
+
+    setSyncError(null);
+    setBooks((prev) => [optimisticBook, ...prev]);
+
+    try {
+      const response = await fetch('/api/books', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(normalizedPayload),
+      });
+
+      if (!response.ok) {
+        throw new Error(await parseErrorMessage(response, '그림책을 저장하지 못했습니다.'));
+      }
+
+      const created = (await response.json()) as Book;
+      setBooks((prev) => prev.map((b) => (b.id === tempId ? created : b)));
+      return created;
+    } catch (error) {
+      setBooks((prev) => prev.filter((b) => b.id !== tempId));
+      setSyncError(error instanceof Error ? error.message : '그림책 등록에 실패했습니다.');
+      return null;
+    }
+  }, []);
+
+  const updateBook = useCallback(
+    async (updatedBook: Book): Promise<Book | null> => {
+      const previousBook = books.find((b) => b.id === updatedBook.id);
+
+      setSyncError(null);
+      setBooks((prev) => prev.map((b) => (b.id === updatedBook.id ? updatedBook : b)));
+
+      try {
+        const response = await fetch('/api/books', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updatedBook),
+        });
+
+        if (!response.ok) {
+          throw new Error(
+            await parseErrorMessage(response, '그림책 정보를 수정하지 못했습니다.')
+          );
+        }
+
+        const saved = (await response.json()) as Book;
+        setBooks((prev) => prev.map((b) => (b.id === saved.id ? saved : b)));
+        return saved;
+      } catch (error) {
+        if (previousBook) {
+          setBooks((prev) =>
+            prev.map((b) => (b.id === updatedBook.id ? previousBook : b))
+          );
+        }
+        setSyncError(
+          error instanceof Error ? error.message : '그림책 정보 수정에 실패했습니다.'
+        );
+        return null;
+      }
+    },
+    [books]
+  );
+
+  const deleteBook = useCallback(
+    async (id: string): Promise<boolean> => {
+      const previousBook = books.find((b) => b.id === id);
+
+      setSyncError(null);
+      setBooks((prev) => prev.filter((b) => b.id !== id));
+
+      try {
+        const response = await fetch(`/api/books?id=${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+        });
+
+        if (!response.ok) {
+          throw new Error(await parseErrorMessage(response, '그림책을 삭제하지 못했습니다.'));
+        }
+
+        return true;
+      } catch (error) {
+        if (previousBook) {
+          setBooks((prev) =>
+            prev.some((b) => b.id === id) ? prev : [previousBook, ...prev]
+          );
+        }
+        setSyncError(error instanceof Error ? error.message : '그림책 삭제에 실패했습니다.');
+        return false;
+      }
+    },
+    [books]
+  );
+
+  const currentProfile = useMemo(
+    () => profiles.find((p) => p.id === currentProfileId) ?? profiles[0],
+    [profiles, currentProfileId]
+  );
 
   return (
     <BookContext.Provider
       value={{
         profiles,
-        currentProfileId,
         books,
+        currentProfileId,
         currentProfile,
+        mounted,
+        loading,
+        syncError,
+        quotaStatus,
+        refreshQuota,
+        refreshData,
+        selectProfile,
         addProfile,
         deleteProfile,
-        selectProfile,
         addBook,
         updateBook,
         deleteBook,
-        mounted,
       }}
     >
       {children}
@@ -226,7 +457,7 @@ export const BookProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 };
 
-export const useBook = () => {
+export const useBook = (): BookContextType => {
   const context = useContext(BookContext);
   if (!context) {
     throw new Error('useBook must be used within a BookProvider');

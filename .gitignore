@@ -1,0 +1,27 @@
+# dependencies
+node_modules/
+/.pnp
+.pnp.*
+
+# next.js
+.next/
+/out/
+/build
+
+# env & local secrets
+.env*
+!.env.example
+*api_key*.txt
+
+# vercel
+.vercel/
+
+# testing & debug
+/coverage
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+.DS_Store
+*.tsbuildinfo
+next-env.d.ts

@@ -1,130 +1,149 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useBook, Book } from '@/context/BookContext';
-import BookCard from './BookCard';
-import { Search, Plus, BookOpen, AlertCircle } from 'lucide-react';
+import { AlertCircle, BookOpen, Plus, Search } from 'lucide-react';
+import { useBook } from '@/context/BookContext';
+import type { Book, BookStatus } from '@/types/storybook';
+import BookCard from '@/components/tracker/BookCard';
 
 interface BookGridProps {
   onOpenAddModal: () => void;
   onOpenDetailModal: (book: Book) => void;
 }
 
-type FilterType = 'all' | 'wish' | 'reading' | 'completed';
+type FilterType = 'all' | BookStatus;
 
-export default function BookGrid({ onOpenAddModal, onOpenDetailModal }: BookGridProps) {
+export default function BookGrid({
+  onOpenAddModal,
+  onOpenDetailModal,
+}: BookGridProps) {
   const { currentProfile, books } = useBook();
   const [filter, setFilter] = useState<FilterType>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
   if (!currentProfile) {
     return (
-      <div className="clay-card bg-white p-12 text-center max-w-lg mx-auto">
-        <AlertCircle className="w-12 h-12 text-brand-peach mx-auto mb-3 animate-bounce" />
-        <h3 className="text-xl font-jua text-brand-text mb-2">선택된 아이가 없어요</h3>
-        <p className="text-sm font-noto text-brand-muted">
-          상단 우측의 프로필 메뉴에서 아이를 등록하거나 선택해 주세요!
+      <div className="clay-card p-10 text-center max-w-lg mx-auto">
+        <AlertCircle className="w-12 h-12 text-[#E86A58] mx-auto mb-3" />
+        <h3 className="text-xl font-jua text-[#1F352E] mb-2">선택된 아이가 없어요</h3>
+        <p className="text-sm font-noto text-[#52665E]">
+          상단 오른쪽 프로필 메뉴에서 아이를 먼저 등록하거나 선택해 주세요.
         </p>
       </div>
     );
   }
 
-  // 현재 아이의 책 필터링
   const childBooks = books.filter((b) => b.profileId === currentProfile.id);
 
-  // 검색 및 상태 필터 결합
+  const counts: Record<FilterType, number> = {
+    all: childBooks.length,
+    wish: childBooks.filter((b) => b.status === 'wish').length,
+    reading: childBooks.filter((b) => b.status === 'reading').length,
+    completed: childBooks.filter((b) => b.status === 'completed').length,
+  };
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
   const filteredBooks = childBooks.filter((book) => {
     const matchesSearch =
-      book.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      book.author.toLowerCase().includes(searchQuery.toLowerCase());
-    
+      !normalizedQuery ||
+      book.title.toLowerCase().includes(normalizedQuery) ||
+      book.author.toLowerCase().includes(normalizedQuery);
     const matchesFilter = filter === 'all' || book.status === filter;
-    
     return matchesSearch && matchesFilter;
   });
 
-  const filterTabs: { type: FilterType; label: string; bg: string }[] = [
-    { type: 'all', label: '전체 책장 📚', bg: 'bg-white' },
-    { type: 'wish', label: '읽고 싶어요 ✨', bg: 'bg-brand-yellow/30' },
-    { type: 'reading', label: '읽는 중 📖', bg: 'bg-brand-blue/30' },
-    { type: 'completed', label: '다 읽었어요! 🎉', bg: 'bg-brand-green/30' },
+  const filterTabs: { type: FilterType; label: string }[] = [
+    { type: 'all', label: '전체 책장' },
+    { type: 'wish', label: '읽고 싶어요' },
+    { type: 'reading', label: '읽는 중' },
+    { type: 'completed', label: '다 읽었어요' },
   ];
 
   return (
     <div className="space-y-6">
-      
-      {/* 검색창 및 필터, 추가 버튼 헤더 */}
-      <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
-        
-        {/* 검색 및 필터 탭 */}
-        <div className="w-full md:w-auto flex flex-wrap gap-2">
-          {filterTabs.map((tab) => (
-            <button
-              key={tab.type}
-              onClick={() => setFilter(tab.type)}
-              className={`px-4 py-2 border-2 border-brand-text font-jua text-sm rounded-2xl shadow-[2px_2px_0px_rgba(51,63,85,1)] hover:translate-y-[-1px] hover:shadow-[3px_3px_0px_rgba(51,63,85,1)] active:translate-y-[2px] active:shadow-[1px_1px_0px_rgba(51,63,85,1)] transition-all ${
-                filter === tab.type ? 'bg-brand-yellow font-bold translate-y-[-1px] shadow-[3px_3px_0px_rgba(51,63,85,1)]' : 'bg-white text-brand-muted hover:text-brand-text'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+      {/* 필터 세그먼트 + 검색 + 새 책 등록 */}
+      <div className="flex flex-col lg:flex-row gap-4 lg:items-center justify-between">
+        <div
+          role="tablist"
+          aria-label="독서 상태 필터"
+          className="flex flex-wrap items-center gap-2"
+        >
+          {filterTabs.map((tab) => {
+            const active = filter === tab.type;
+            return (
+              <button
+                key={tab.type}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setFilter(tab.type)}
+                className={`clay-button px-3.5 py-2 font-jua text-sm whitespace-nowrap inline-flex items-center gap-1.5 ${
+                  active
+                    ? 'bg-[#F4B942] text-[#1F352E]'
+                    : 'bg-white text-[#52665E] hover:text-[#1F352E]'
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span className="tabular-nums text-[13px] opacity-85">
+                  {counts[tab.type]}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
-        {/* 검색창 & 추가 버튼 */}
-        <div className="w-full md:w-auto flex items-center gap-3">
-          <div className="relative flex-1 md:w-64">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          <div className="relative flex-1 sm:w-64">
+            <Search className="w-4 h-4 text-[#52665E] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
-              type="text"
+              type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="책 제목, 지은이 검색..."
-              className="w-full pl-9 pr-4 py-2 bg-white border-2 border-brand-text rounded-2xl font-jua text-sm text-brand-text focus:outline-none focus:bg-brand-yellow-light/20"
+              aria-label="책 제목 또는 지은이 검색"
+              className="w-full pl-10 pr-4 py-2.5 bg-white border-2 border-[#1F352E] rounded-2xl font-noto text-sm text-[#1F352E] placeholder:text-[#52665E]/70 focus:outline-none focus:bg-[#FFF9E6]"
             />
-            <Search className="w-4 h-4 text-brand-muted absolute left-3 top-3" />
           </div>
 
           <button
+            type="button"
             onClick={onOpenAddModal}
-            className="flex items-center gap-1.5 px-4 py-2 bg-brand-peach border-2 border-brand-text text-white font-jua rounded-2xl shadow-[3px_3px_0px_rgba(51,63,85,1)] hover:translate-y-[-1px] hover:shadow-[4px_4px_0px_rgba(51,63,85,1)] active:translate-y-[2px] active:shadow-[1px_1px_0px_rgba(51,63,85,1)] transition-all text-sm shrink-0"
+            className="clay-button px-4 py-2.5 bg-[#E86A58] text-white font-jua text-sm inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4 shrink-0" />
             <span>새 책 등록</span>
           </button>
         </div>
-
       </div>
 
-      {/* 그리드 도서 리스트 */}
+      {/* 도서 카드 그리드 */}
       {filteredBooks.length === 0 ? (
-        <div className="clay-card bg-white p-12 text-center max-w-lg mx-auto">
-          <BookOpen className="w-16 h-16 text-brand-muted/40 mx-auto mb-4 animate-pulse" />
-          <h3 className="text-xl font-jua text-brand-text mb-2">보여줄 책이 없어요</h3>
-          <p className="text-sm font-noto text-brand-muted">
-            {searchQuery
-              ? '검색 결과에 맞는 동화책이 책장에 없네요. 다른 검색어를 써볼까요?'
-              : '현재 서재 필터에 등록된 책이 없습니다. 재미있는 동화책을 추가해 볼까요?'}
-          </p>
+        <div className="clay-card p-10 sm:p-12 text-center max-w-lg mx-auto space-y-4">
+          <BookOpen className="w-14 h-14 text-[#52665E]/40 mx-auto" />
+          <div className="space-y-1.5">
+            <h3 className="text-xl font-jua text-[#1F352E]">보여줄 책이 없어요</h3>
+            <p className="text-sm font-noto text-[#52665E] leading-relaxed">
+              {searchQuery
+                ? '검색 조건에 맞는 동화책이 책장에 없어요. 다른 검색어로 찾아볼까요?'
+                : '이 책장에는 아직 등록된 그림책이 없어요. 첫 동화책을 올려보세요.'}
+            </p>
+          </div>
           <button
+            type="button"
             onClick={onOpenAddModal}
-            className="mt-6 px-5 py-2 bg-brand-yellow border-2 border-brand-text text-brand-text font-jua rounded-xl shadow-[3px_3px_0px_rgba(51,63,85,1)] hover:translate-y-[-1px] active:translate-y-[2px] transition-all inline-flex items-center gap-1.5"
+            className="clay-button px-5 py-2.5 bg-[#F4B942] text-[#1F352E] font-jua text-sm inline-flex items-center gap-1.5 whitespace-nowrap"
           >
-            <Plus className="w-4.5 h-4.5" />
-            <span>동화책 첫 권 등록하기</span>
+            <Plus className="w-4 h-4" />
+            <span>동화책 등록하기</span>
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
           {filteredBooks.map((book) => (
-            <BookCard
-              key={book.id}
-              book={book}
-              onOpenDetail={onOpenDetailModal}
-            />
+            <BookCard key={book.id} book={book} onOpenDetail={onOpenDetailModal} />
           ))}
         </div>
       )}
-
     </div>
   );
 }

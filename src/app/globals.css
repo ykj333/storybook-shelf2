@@ -1,99 +1,133 @@
 @import "tailwindcss";
 
-:root {
-  --background: #FDFBF7;
-  --foreground: #2D3748;
-  
-  --brand-cream: #FDFBF7;
-  --brand-peach: #FF7B7B;
-  --brand-peach-light: #FFF0F0;
-  --brand-yellow: #FFD25A;
-  --brand-yellow-light: #FFF9E6;
-  --brand-green: #74D4B3;
-  --brand-green-light: #EDFDF6;
-  --brand-blue: #7ECAE3;
-  --brand-blue-light: #F0F8FA;
-  --brand-purple: #B693E3;
-  --brand-purple-light: #F6F2FC;
-  --brand-text: #333F55;
-  --brand-muted: #7E8B9B;
+@theme {
+  --font-jua: 'Jua', "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font-noto: 'Noto Sans KR', "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+
+  --color-atelier-paper: #FAF7F0;
+  --color-atelier-tint: #F3EEE2;
+  --color-atelier-card: #FFFFFF;
+  --color-atelier-ink: #1F352E;
+  --color-atelier-pine: #52665E;
+
+  --color-brand-cream: #FAF7F0;
+  --color-brand-text: #1F352E;
+  --color-brand-muted: #52665E;
+
+  --color-brand-yellow: #F4B942;
+  --color-brand-yellow-light: #FFF4C7;
+  --color-brand-peach: #E86A58;
+  --color-brand-peach-light: #FFE0DC;
+  --color-brand-green: #3DA882;
+  --color-brand-green-light: #D5F3E6;
+  --color-brand-blue: #4EA5C8;
+  --color-brand-blue-light: #DCF2F7;
+  --color-brand-purple: #8C6BB1;
+  --color-brand-purple-light: #EFE8FA;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-jua: var(--font-jua);
-  --font-noto: var(--font-noto-sans-kr);
-  
-  --color-brand-cream: var(--brand-cream);
-  --color-brand-peach: var(--brand-peach);
-  --color-brand-peach-light: var(--brand-peach-light);
-  --color-brand-yellow: var(--brand-yellow);
-  --color-brand-yellow-light: var(--brand-yellow-light);
-  --color-brand-green: var(--brand-green);
-  --color-brand-green-light: var(--brand-green-light);
-  --color-brand-blue: var(--brand-blue);
-  --color-brand-blue-light: var(--brand-blue-light);
-  --color-brand-purple: var(--brand-purple);
-  --color-brand-purple-light: var(--brand-purple-light);
-  --color-brand-text: var(--brand-text);
-  --color-brand-muted: var(--brand-muted);
+@layer base {
+  html {
+    background-color: #FAF7F0;
+    color: #1F352E;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: #FAF7F0;
+    color: #1F352E;
+    font-family: 'Noto Sans KR', "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100dvh;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-jua {
+    font-family: 'Jua', "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    word-break: keep-all;
+  }
 }
 
-body {
-  background-color: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-noto-sans-kr), sans-serif;
-  overflow-x: hidden;
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
-h1, h2, h3, h4, h5, h6 {
-  font-family: var(--font-jua), sans-serif;
+.atelier-grid-bg {
+  background-color: #FAF7F0;
+  background-image: radial-gradient(rgba(31, 53, 46, 0.08) 1px, transparent 1px);
+  background-size: 20px 20px;
 }
 
-/* 감성적인 아기자기 둥근 모서리 등 커스텀 유틸리티 */
 .clay-card {
-  background: white;
-  border: 3px solid #333F55;
+  background-color: #FFFFFF;
+  border: 2px solid #1F352E;
   border-radius: 24px;
-  box-shadow: 5px 5px 0px #333F55;
-  transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  box-shadow: 0 4px 0 #1F352E;
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.clay-card:hover {
-  transform: translate(-2px, -2px);
-  box-shadow: 7px 7px 0px #333F55;
+.clay-card-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 #1F352E;
 }
 
 .clay-button {
-  background: white;
-  border: 3px solid #333F55;
+  border: 2px solid #1F352E;
   border-radius: 16px;
-  box-shadow: 3px 3px 0px #333F55;
-  transition: all 0.1s ease-in-out;
+  box-shadow: 0 3px 0 #1F352E;
+  transition:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.clay-button:hover {
-  transform: translate(-1px, -1px);
-  box-shadow: 4px 4px 0px #333F55;
+.clay-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 0 #1F352E;
 }
 
-.clay-button:active {
-  transform: translate(2px, 2px);
-  box-shadow: 1px 1px 0px #333F55;
+.clay-button:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #1F352E;
 }
 
-/* 커스텀 스크롤바 */
-::-webkit-scrollbar {
-  width: 8px;
-}
-::-webkit-scrollbar-track {
-  background: #FFF9E6;
-  border-radius: 8px;
-}
-::-webkit-scrollbar-thumb {
-  background: #FFD25A;
-  border: 2px solid #FFF9E6;
-  border-radius: 8px;
+.clay-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  body {
+    background-color: #FFFFFF !important;
+    background-image: none !important;
+    color: #1F352E !important;
+  }
+
+  .clay-card {
+    box-shadow: none !important;
+  }
+}
